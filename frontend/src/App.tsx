@@ -16,12 +16,12 @@ function App() {
       <main className="app-main">
         <section className="intro-card">
           <p>
-            Para calcular tu carta astrológica completa el formulario. Recuerda
-            completar todos los datos, estos deben ser exactos para un resultado
-            óptimo.
+            Para calcular tu carta astrológica completa el formulario.
+            Recuerda completar todos los datos, estos deben ser exactos para un resultado
+            más exacto.
           </p>
           <p className="intro-card__note">
-            *Los datos ingresados son confidenciales y no se almacenarán en el
+            *Los datos ingresados son confidenciales y no se almacenan en el
             servidor.*
           </p>
         </section>

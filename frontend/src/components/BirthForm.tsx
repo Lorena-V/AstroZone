@@ -179,7 +179,7 @@ export default function BirthForm({ onResult }: BirthFormProps) {
             name="name"
             value={formData.name}
             onChange={handleChange}
-            placeholder="Ej: Loraine"
+            placeholder="Tu nombre aquí..."
           />
         </div>
 
@@ -220,7 +220,7 @@ export default function BirthForm({ onResult }: BirthFormProps) {
             name="birthCiudad"
             value={formData.birthCiudad}
             onChange={handleChange}
-            placeholder="Ej: La Serena"
+            placeholder="Ej: Santiago"
           />
         </div>
 
