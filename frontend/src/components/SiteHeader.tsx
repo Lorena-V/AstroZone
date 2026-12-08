@@ -6,15 +6,14 @@ export default function SiteHeader() {
           {<p className="site-header__eyebrow">Astrología y autoconocimiento</p>}
           <h1>AstroZone</h1>
           {<p className="site-header__subtitle">
-            Sabiendo quien eres, puedes descubrir donde puedes llegar
+            Sabiendo quien eres, puedes descubrir hasta donde puedes llegar
           </p>}
         </div>
 
-        <div className="hero-banner" role="img" aria-label="Banner astral">
-          <div className="hero-banner__content">
-            {/* Aquí irá un contador de visitas */}
+        {/* <div className="hero-banner" role="img" aria-label="Banner astral">
+          <div className="hero-banner__content">            
           </div>
-        </div>
+        </div> */}
       </div>
     </header>
   )

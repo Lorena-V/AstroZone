@@ -5,6 +5,7 @@ import BirthForm, { type ResultadoCartaData } from "./components/BirthForm"
 import SiteHeader from "./components/SiteHeader"
 import SiteFooter from "./components/SiteFooter"
 import ResultadoCarta from "./components/ResultadoCarta"
+import SiteBanner from "./components/SiteBanner"
 
 function App() {
   const [resultadoCarta, setResultadoCarta] = useState<ResultadoCartaData | null>(null)
@@ -12,7 +13,7 @@ function App() {
   return (
     <div className="app-shell">
       <SiteHeader />
-
+      <SiteBanner />
       <main className="app-main">
         <section className="intro-card">
           <p>
