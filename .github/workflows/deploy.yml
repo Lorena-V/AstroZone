@@ -49,8 +49,19 @@ jobs:
             key: ${{ secrets.SSH_KEY }}
             envs: MONGO_APP_USERNAME,MONGO_APP_PASSWORD,DEEPSEEK_API_KEY
             script: |
+              set -eu
               cd ~/workspace/AstroZone
+              set -a
+              . /root/.astrozone-mongo.env
+              set +a
               docker network inspect astrozone-db-internal >/dev/null
+              docker exec \
+                -e MONGO_APP_USERNAME -e MONGO_APP_PASSWORD \
+                astrozone-mongodb mongosh --quiet \
+                --username "$MONGO_INITDB_ROOT_USERNAME" \
+                --password "$MONGO_INITDB_ROOT_PASSWORD" \
+                --authenticationDatabase admin \
+                --eval 'const dbx=db.getSiblingDB("astrozone"); const user=process.env.MONGO_APP_USERNAME; const options={pwd:process.env.MONGO_APP_PASSWORD,roles:[{role:"readWrite",db:"astrozone"}]}; if (dbx.getUser(user)) dbx.updateUser(user,options); else dbx.createUser({user:user,...options}); print("Mongo application credentials synchronized")'
               docker compose config -q
               docker compose pull
               docker compose up -d
