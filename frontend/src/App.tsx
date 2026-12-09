@@ -22,8 +22,9 @@ function App() {
             más exacto.
           </p>
           <p className="intro-card__note">
-            *Los datos ingresados son confidenciales y no se almacenan en el
-            servidor.*
+            *AstroZone guarda tu nombre, país y género en este navegador para
+            asociarlos a tu perfil. La fecha, hora, ciudad y coordenadas se usan
+            para calcular la carta, pero no se guardan en MongoDB.*
           </p>
         </section>
 
@@ -32,9 +33,9 @@ function App() {
             <BirthForm onResult={setResultadoCarta} />
           ) : (
             <ResultadoCarta
+              chartId={resultadoCarta.chartId}
               name={resultadoCarta.name}
               birthPlace={resultadoCarta.birthPlace}
-              coordinates={resultadoCarta.coordinates}
               solSign={resultadoCarta.chart.solSign}
               lunaSign={resultadoCarta.chart.lunaSign}
               ascSign={resultadoCarta.chart.ascSign}

@@ -12,8 +12,13 @@ export async function sendInterpretation(data: ChartInput) {
   })
 
   if (!response.ok) {
-    throw new Error("Error al conectar con el backend")
+    const result = await response.json().catch(() => null)
+    throw new Error(result?.detail || "No se pudo generar la interpretación.")
   }
 
-  return response.json()
+  return (await response.json()) as {
+    sobreMi: string
+    mision: string
+    mana: string
+  }
 }

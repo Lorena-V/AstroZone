@@ -1,12 +1,13 @@
 export interface ChartInput {
+  chartId?: string
   name: string
-  gender?: string
+  birthPlace: string
   solSign: string
   lunaSign: string
   ascSign: string
   elements: {
-    sun: string
-    moon: string
+    sol: string
+    luna: string
     asc: string
   }
 }

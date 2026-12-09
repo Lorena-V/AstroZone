@@ -15,17 +15,31 @@ services:
 
   backend:
     image: lorena285/astrozone-backend:latest
+    build: ./backend
+    restart: unless-stopped
     expose:
       - "8000"
+    ports:
+      - "127.0.0.1:${BACKEND_LOCAL_PORT:-8001}:8000"
     environment:
-      - VIRTUAL_HOST=api.astrozone.lorainecode.cl
-      - VIRTUAL_PORT=8000
-      - LETSENCRYPT_HOST=api.astrozone.lorainecode.cl
-      - LETSENCRYPT_EMAIL=gonzalezm.lorena2@gmail.com
-      - ALLOWED_ORIGINS=http://astrozone.lorainecode.cl,https://astrozone.lorainecode.cl
+      VIRTUAL_HOST: api.astrozone.lorainecode.cl
+      VIRTUAL_PORT: "8000"
+      LETSENCRYPT_HOST: api.astrozone.lorainecode.cl
+      LETSENCRYPT_EMAIL: gonzalezm.lorena2@gmail.com
+      ALLOWED_ORIGINS: "*"
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-chat}
+      MONGO_HOST: mongodb
+      MONGO_DATABASE: astrozone
+      MONGO_USERNAME: ${MONGO_APP_USERNAME:-astrozone_app}
+      MONGO_PASSWORD: ${MONGO_APP_PASSWORD:?Define MONGO_APP_PASSWORD en .env}
     networks:
       - proxy
+      - app-internal
 
 networks:
   proxy:
+    external: true
+  app-internal:
+    name: astrozone-db-internal
     external: true

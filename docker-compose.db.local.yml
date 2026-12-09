@@ -1,0 +1,4 @@
+services:
+  mongodb:
+    ports:
+      - "127.0.0.1:${MONGO_LOCAL_PORT:-27018}:27017"

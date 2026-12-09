@@ -27,6 +27,7 @@ pydantic==2.13.2
 pydantic-extra-types==2.11.1
 pydantic-settings==2.13.1
 pydantic_core==2.46.2
+pymongo==4.20.2
 Pygments==2.20.0
 pyswisseph==2.10.3.2
 python-dotenv==1.2.2

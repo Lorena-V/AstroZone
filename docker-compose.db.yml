@@ -1,0 +1,35 @@
+services:
+  mongodb:
+    image: mongo:8.0
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-mongo_admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Define MONGO_ROOT_PASSWORD en .env}
+      MONGO_INITDB_DATABASE: astrozone
+      MONGO_APP_USERNAME: ${MONGO_APP_USERNAME:-astrozone_app}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?Define MONGO_APP_PASSWORD en .env}
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      app-internal:
+        aliases:
+          - mongodb
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mongosh --quiet --username \"$$MONGO_INITDB_ROOT_USERNAME\" --password \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'const appdb = db.getSiblingDB(\"astrozone\"); if (!appdb.getUser(process.env.MONGO_APP_USERNAME)) { appdb.createUser({ user: process.env.MONGO_APP_USERNAME, pwd: process.env.MONGO_APP_PASSWORD, roles: [{ role: \"readWrite\", db: \"astrozone\" }] }); } print(db.adminCommand(\"ping\").ok)' | grep 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+networks:
+  app-internal:
+    name: astrozone-db-internal
+    driver: bridge
+
+volumes:
+  mongo_data:
+    name: astrozone_mongo_data

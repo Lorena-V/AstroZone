@@ -7,6 +7,7 @@ import {
 import { buildApiUrl } from "../services/apiConfig"
 
 export interface ResultadoCartaData {
+  chartId: string
   name: string
   birthPlace: string
   coordinates: {
@@ -147,7 +148,9 @@ export default function BirthForm({ onResult }: BirthFormProps) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
+          userId: getOrCreateUserId(),
           name: formData.name,
+          country: formData.birthPais,
           birthDate: formData.birthDate,
           birthTime: formData.birthTime,
           birthPlace: lugarSeleccionado.displayName,
@@ -268,4 +271,14 @@ export default function BirthForm({ onResult }: BirthFormProps) {
 
     </div>
   )
+}
+
+function getOrCreateUserId() {
+  const storageKey = "astrozone-user-id"
+  let userId = localStorage.getItem(storageKey)
+  if (!userId) {
+    userId = crypto.randomUUID()
+    localStorage.setItem(storageKey, userId)
+  }
+  return userId
 }

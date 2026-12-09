@@ -1,37 +1,103 @@
 # Se definen las rutas del backend para interpretar los datos de la carta natal.
 
-# Importación APIRouter de FastAPI para crear un router específico para las rutas 
-# de interpretación.
-from fastapi import APIRouter
-# Importación modelo ChartInput desde el archivo schemas 
-# para validar datos de entrada.
-from app.schemas.chart import ChartInput
+import json
+import os
+import httpx
+from fastapi import APIRouter, HTTPException, Request
+from pymongo import ReturnDocument
+from pymongo.errors import PyMongoError
+
+from app.schemas.chart import BirthChartRequest, ChartInput
+from app.services.astrology_service import calculo_carta_basica
 
 router = APIRouter()
 
 # Ruta de prueba para verificar que el backend está funcionando correctamente.
 @router.get("/health")
-def health_check():
-    return {"status": "ok"}
+async def health_check(request: Request):
+    try:
+        await request.app.state.mongo_client.admin.command("ping")
+    except PyMongoError as error:
+        raise HTTPException(
+            status_code=503,
+            detail="La base de datos no está disponible.",
+        ) from error
+    return {"status": "ok", "database": "connected"}
 
-# Ruta para interpretar los datos de la carta natal, recibe un objeto ChartInput
-# y devuelve un mensaje de confirmación junto con los datos recibidos.
 @router.post("/interpretation")
-def interpretation(data: ChartInput):
-    return {
-        "message": "El Backend está funcionando wiiii!!!...",
-        "data_received": data.model_dump()
-    }
+async def interpretation(data: ChartInput, request: Request):
+    api_key = os.getenv("DEEPSEEK_API_KEY")
+    if not api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="El servicio de interpretación no está configurado.",
+        )
 
-# Ruta para calcular la carta natal básica, recibe un objeto BirthChartRequest con
-# los datos necesarios para el cálculo y devuelve la carta calculada.
-from app.schemas.chart import BirthChartRequest
-from app.services.astrology_service import calculo_carta_basica
+    prompt = (
+        "Eres AstroZone, un asistente astrológico cálido, respetuoso y cercano. "
+        "Usando únicamente los signos y elementos recibidos, redacta en español "
+        "tres párrafos personalizados, breves, accesibles y no deterministas. "
+        "Devuelve exclusivamente un objeto JSON válido con estas claves string: "
+        "'sobreMi' (explica en un párrafo cómo se combinan Sol, Luna y Ascendente), "
+        "'mision' (un párrafo sobre la misión simbólica asociada al Ascendente) y "
+        "'mana' (un párrafo sobre los elementos presentes y cómo se equilibran). "
+        "No inventes posiciones ni predicciones. La astrología es una herramienta "
+        "recreativa de reflexión, no ciencia, diagnóstico ni asesoría profesional."
+    )
+    chart_data = (
+        f"Nombre: {data.name}\nLugar de nacimiento: {data.birthPlace}\n"
+        f"Sol: {data.solSign} ({data.elements.sol})\n"
+        f"Luna: {data.lunaSign} ({data.elements.luna})\n"
+        f"Ascendente: {data.ascSign} ({data.elements.asc})"
+    )
 
-# Ruta para calcular la carta natal básica, recibe un objeto BirthChartRequest con
-# los datos necesarios para el cálculo y devuelve la carta calculada.
+    try:
+        async with httpx.AsyncClient(timeout=45.0) as client:
+            response = await client.post(
+                "https://api.deepseek.com/chat/completions",
+                headers={"Authorization": f"Bearer {api_key}"},
+                json={
+                    "model": os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
+                    "messages": [
+                        {"role": "system", "content": prompt},
+                        {"role": "user", "content": chart_data},
+                    ],
+                    "response_format": {"type": "json_object"},
+                    "temperature": 0.7,
+                    "max_tokens": 700,
+                },
+            )
+            response.raise_for_status()
+            result = response.json()
+            content = result["choices"][0]["message"]["content"]
+            interpretation = json.loads(content)
+            sections = {
+                "sobreMi": interpretation["sobreMi"],
+                "mision": interpretation["mision"],
+                "mana": interpretation["mana"],
+            }
+            if not all(isinstance(value, str) and value.strip() for value in sections.values()):
+                raise ValueError("La respuesta de DeepSeek no contiene las secciones esperadas.")
+            return sections
+    except httpx.HTTPStatusError as error:
+        # No propagar el cuerpo remoto: podría incluir información sensible.
+        if error.response.status_code == 429:
+            raise HTTPException(
+                status_code=503,
+                detail="El servicio está ocupado. Intenta nuevamente en unos minutos.",
+            ) from error
+        raise HTTPException(
+            status_code=502,
+            detail="No fue posible generar la interpretación en este momento.",
+        ) from error
+    except (httpx.RequestError, KeyError, IndexError, TypeError, ValueError) as error:
+        raise HTTPException(
+            status_code=502,
+            detail="No fue posible generar la interpretación en este momento.",
+        ) from error
+
 @router.post("/chart")
-def calculate_chart(data: BirthChartRequest):
+async def calculate_chart(data: BirthChartRequest, request: Request):
     chart = calculo_carta_basica(
         fecha_nacimiento=data.birthDate,
         birth_time=data.birthTime,
@@ -39,9 +105,30 @@ def calculate_chart(data: BirthChartRequest):
         lon=data.lon
     )
 
+    try:
+        saved_user = await request.app.state.charts.find_one_and_update(
+            {"userId": str(data.userId)},
+            {
+                "$set": {
+                    "name": data.name.strip(),
+                    "country": data.country.strip(),
+                    "gender": data.gender,
+                }
+            },
+            upsert=True,
+            return_document=ReturnDocument.AFTER,
+        )
+    except PyMongoError as error:
+        raise HTTPException(
+            status_code=503,
+            detail="No fue posible guardar los datos del usuario.",
+        ) from error
+
     return {
+        "chartId": str(saved_user["_id"]),
         "name": data.name,
         "gender": data.gender,
+        "country": data.country,
         "birthPlace": data.birthPlace,
         "coordinates": {
             "lat": data.lat,

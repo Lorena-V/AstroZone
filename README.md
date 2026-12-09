@@ -7,7 +7,7 @@ El proyecto combina una interfaz desarrollada con React y TypeScript, una API co
 🔗 Probar AstroZone · Ver código fuente
 
 ## Estado del proyecto: 
-Proyecto en desarrollo. La aplicación está desplegada y permite ingresar datos de nacimiento, seleccionar una ubicación y obtener los signos solar, lunar y ascendente. Las interpretaciones personalizadas mediante inteligencia artificial todavía están planificadas.
+Proyecto en desarrollo. La aplicación permite ingresar datos de nacimiento, seleccionar una ubicación, obtener los signos solar, lunar y ascendente, y generar una lectura personalizada con DeepSeek. Se guardan en MongoDB el nombre, país y género asociados a un identificador anónimo del navegador.
 
 ## Funcionalidades implementadas
 
@@ -38,6 +38,7 @@ Proyecto en desarrollo. La aplicación está desplegada y permite ingresar datos
 - **pyswisseph** - integración de Swiss Ephemeris para los cálculos astronómicos.
 - **timezonefinder** - identificación de la zona horaria a partir de las coordenadas geográficas.
 - **zoneinfo** - conversión entre la hora local y UTC utilizando las reglas de las zonas horarias.
+- **PyMongo Async** - conexión asíncrona a MongoDB desde FastAPI.
 
 ### Geolocalización
 - **Nominatim** servicio de búsqueda de lugares.
@@ -46,6 +47,7 @@ Proyecto en desarrollo. La aplicación está desplegada y permite ingresar datos
 ### Infraestructura y despliegue
 - Docker: creación de imágenes de frontend y backend.
 - Docker Compose: coordinación de los contenedores.
+- MongoDB: persistencia de los resultados astrológicos y sus interpretaciones.
 - Nginx: servidor web del frontend y configuración de enrutamiento en el entorno de despliegue. 
 - DigitalOcean: alojamiento de la aplicación.
 - GitHub Actions: automatización del proceso de integración y despliegue.
@@ -111,10 +113,31 @@ Estas versiones corresponden a los entornos definidos en los Dockerfiles del pro
 git clone https://github.com/Lorena-V/AstroZone.git
 cd AstroZone
 
-2. Configurar y ejecutar el backend
+2. Configurar credenciales y levantar MongoDB
 
 Desde la raíz del repositorio:
 
+```bash
+cp .env.example .env
+```
+
+Edita `.env` y reemplaza `MONGO_ROOT_PASSWORD` y `MONGO_APP_PASSWORD` por
+contraseñas largas y únicas. No subas ese archivo a Git. Inicia MongoDB con el
+override local, que publica el puerto solo en loopback:
+
+```bash
+docker compose -f docker-compose.db.yml -f docker-compose.db.local.yml up -d
+```
+
+MongoDB conserva los datos en el volumen Docker `astrozone_mongo_data`. El
+puerto local predeterminado es `127.0.0.1:27018`; si está ocupado, configura
+`MONGO_LOCAL_PORT` en `.env`.
+
+3. Configurar y ejecutar el backend
+
+Desde la raíz del repositorio:
+
+```bash
 cd backend
 
 python3.13 -m venv .venv
@@ -123,9 +146,20 @@ source .venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
 
-uvicorn app.main:app --reload
+# Carga las credenciales desde la raíz del proyecto
+set -a
+source ../.env
+set +a
+export MONGO_HOST=localhost
+export MONGO_PORT=27018
+export MONGO_USERNAME="$MONGO_APP_USERNAME"
+export MONGO_PASSWORD="$MONGO_APP_PASSWORD"
 
-En Windows, activa el entorno virtual con:
+python -m uvicorn app.main:app --reload
+```
+
+El backend comprueba la conexión a MongoDB al iniciar y crea el índice de
+fecha automáticamente. En Windows, activa el entorno virtual con:
 
 .venv\Scripts\activate
 
@@ -137,7 +171,7 @@ Documentación interactiva: http://localhost:8000/docs
 
 Mantén este proceso ejecutándose.
 
-3. Configurar y ejecutar el frontend
+4. Configurar y ejecutar el frontend
 
 Abre una segunda terminal y, desde la raíz del repositorio, ejecuta:
 
@@ -152,11 +186,34 @@ http://localhost:5173
 
 La configuración actual utiliza http://localhost:8000 como dirección predeterminada del backend en el entorno local.
 
+Si ejecutas el backend desde Docker Compose, la API local queda en
+`http://localhost:8001`; configura `frontend/.env.local` con
+`VITE_API_URL=http://localhost:8001` y reinicia Vite para que el frontend la
+utilice.
+
 Si necesitas configurar una dirección diferente, puedes crear un archivo frontend/.env.local con el siguiente contenido:
 
 VITE_API_URL=http://localhost:8000
 
 Reinicia el servidor de Vite después de modificar las variables de entorno.
+
+### Interpretación con IA y persistencia
+
+Después de calcular la carta, AstroZone solicita automáticamente una
+interpretación amigable a DeepSeek para las secciones “Sobre mí”, “Misión” y
+“Maná”. La clave `DEEPSEEK_API_KEY` se configura
+únicamente en el backend y nunca debe incluirse en el frontend ni subirse al
+repositorio. En Docker Compose se puede definir en el entorno del servidor (y
+opcionalmente ajustar `DEEPSEEK_MODEL`, cuyo valor predeterminado es
+`deepseek-chat`). Sin una clave configurada, el cálculo de la carta sigue
+funcionando, pero el endpoint de interpretación responde que el servicio no
+está configurado.
+
+El endpoint `POST /api/chart` guarda en la colección `charts` únicamente el
+identificador anónimo del navegador, nombre, país y género. Las cartas y las
+interpretaciones se devuelven al navegador, pero no se guardan en MongoDB.
+Tampoco se guardan fecha/hora de nacimiento, ciudad ni coordenadas. La API
+todavía no ofrece una vista para consultar perfiles guardados.
 
 ## ☁️ Despliegue y automatización
 
@@ -175,15 +232,30 @@ El proceso de despliegue está automatizado con GitHub Actions y se ejecuta cuan
 
 5- Ejecuta docker compose pull para obtener las imágenes actualizadas.
 
-6- Ejecuta docker compose up -d para actualizar y levantar los contenedores.
+6- Levanta primero la base de datos y luego la aplicación:
 
-El frontend se sirve mediante Nginx. La configuración de producción utiliza una red Docker externa llamada proxy para integrar los servicios con el enrutamiento por dominios y HTTPS del servidor.
+```bash
+docker compose -f docker-compose.db.yml pull
+docker compose -f docker-compose.db.yml up -d
+docker compose pull
+docker compose up -d
+```
+
+En producción, `docker-compose.db.yml` no publica puertos de MongoDB; el backend
+se conecta por la red privada `astrozone-db-internal`. Configura
+`MONGO_ROOT_PASSWORD` y `MONGO_APP_PASSWORD` como variables seguras en el `.env`
+del servidor antes del primer despliegue. Conserva el volumen
+`astrozone_mongo_data` entre actualizaciones; no uses `docker compose down -v`.
+El frontend se sirve mediante Nginx en la red externa `proxy`.
 
 
 
 ## 🔐 Datos y consideraciones
 
-- La versión actual no configura una base de datos ni implementa persistencia propia de los datos de nacimiento.
+- Nombre, país y género se guardan en MongoDB mediante el volumen persistente `astrozone_mongo_data`, asociados a un UUID anónimo del navegador.
+- Configura `MONGO_ROOT_PASSWORD` y `MONGO_APP_PASSWORD` como secretos en el servidor; el usuario de la aplicación solo tiene acceso de lectura/escritura a la base `astrozone`.
+- CORS está abierto a cualquier origen y no admite credenciales de navegador. CORS no sustituye autenticación ni protege la API contra llamadas directas.
+- MongoDB almacena únicamente `userId`, nombre, país y género; no guarda cartas ni interpretaciones, fecha/hora de nacimiento, ciudad o coordenadas. El nombre y el lugar todavía se envían a DeepSeek para generar la lectura.
 - La búsqueda de ubicaciones envía el país y la ciudad ingresados al servicio Nominatim.
 - Los cálculos dependen de que la fecha, la hora y el lugar de nacimiento sean correctos.
 - Los resultados son de carácter astrológico y recreativo; no constituyen asesoramiento científico ni profesional.
