@@ -39,13 +39,18 @@ jobs:
     steps:
       - name: Despliegue por SSH en Loraine-Web
         uses: appleboy/ssh-action@master
+        env:
+          MONGO_APP_USERNAME: ${{ secrets.MONGO_APP_USERNAME }}
+          MONGO_APP_PASSWORD: ${{ secrets.MONGO_APP_PASSWORD }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         with:
             host: ${{ secrets.HOST }}
             username: ${{ secrets.USERNAME }}
             key: ${{ secrets.SSH_KEY }}
+            envs: MONGO_APP_USERNAME,MONGO_APP_PASSWORD,DEEPSEEK_API_KEY
             script: |
               cd ~/workspace/AstroZone
-              docker compose -f docker-compose.db.yml pull
-              docker compose -f docker-compose.db.yml up -d
+              docker network inspect astrozone-db-internal >/dev/null
+              docker compose config -q
               docker compose pull
               docker compose up -d

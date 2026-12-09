@@ -31,8 +31,9 @@ services:
       DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-chat}
       MONGO_HOST: mongodb
       MONGO_DATABASE: astrozone
-      MONGO_USERNAME: ${MONGO_APP_USERNAME:-astrozone_app}
-      MONGO_PASSWORD: ${MONGO_APP_PASSWORD:?Define MONGO_APP_PASSWORD en .env}
+      MONGO_AUTH_SOURCE: astrozone
+      MONGO_USERNAME: ${MONGO_APP_USERNAME:?Create the MONGO_APP_USERNAME GitHub secret}
+      MONGO_PASSWORD: ${MONGO_APP_PASSWORD:?Create the MONGO_APP_PASSWORD GitHub secret}
     networks:
       - proxy
       - app-internal
