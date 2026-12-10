@@ -9,11 +9,12 @@ import SiteBanner from "./components/SiteBanner"
 
 function App() {
   const [resultadoCarta, setResultadoCarta] = useState<ResultadoCartaData | null>(null)
+  const [visitCount, setVisitCount] = useState<number | null>(null)
 
   return (
     <div className="app-shell">
       <SiteHeader />
-      <SiteBanner />
+      <SiteBanner visitCount={visitCount} onVisitCountChange={setVisitCount} />
       <main className="app-main">
         <section className="intro-card">
           <p>
@@ -22,15 +23,19 @@ function App() {
             más exacto.
           </p>
           <p className="intro-card__note">
-            *AstroZone guarda tu nombre, país y género en este navegador para
-            asociarlos a tu perfil. La fecha, hora, ciudad y coordenadas se usan
-            para calcular la carta, pero no se guardan en MongoDB.*
+            *AstroZone guarda tu nombre, país y género en este navegador sólo para fines estadísiticos.
+            Tu información es completamente confidencial.*
           </p>
         </section>
 
         <section className="content-panel">
           {!resultadoCarta ? (
-            <BirthForm onResult={setResultadoCarta} />
+            <BirthForm
+              onResult={(result) => {
+                setResultadoCarta(result)
+                if (typeof result?.visits === "number") setVisitCount(result.visits)
+              }}
+            />
           ) : (
             <ResultadoCarta
               chartId={resultadoCarta.chartId}

@@ -9,11 +9,6 @@ export default function SiteHeader() {
             Sabiendo quien eres, puedes descubrir hasta donde puedes llegar
           </p>}
         </div>
-
-        {/* <div className="hero-banner" role="img" aria-label="Banner astral">
-          <div className="hero-banner__content">            
-          </div>
-        </div> */}
       </div>
     </header>
   )

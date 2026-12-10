@@ -7,7 +7,7 @@ El proyecto combina una interfaz desarrollada con React y TypeScript, una API co
 🔗 Probar AstroZone · Ver código fuente
 
 ## Estado del proyecto: 
-Proyecto en desarrollo. La aplicación permite ingresar datos de nacimiento, seleccionar una ubicación, obtener los signos solar, lunar y ascendente, y generar una lectura personalizada con DeepSeek. Se guardan en MongoDB el nombre, país y género asociados a un identificador anónimo del navegador.
+Proyecto en desarrollo. La aplicación permite ingresar datos de nacimiento, seleccionar una ubicación, obtener los signos solar, lunar y ascendente, y generar una lectura personalizada con DeepSeek. MongoDB conserva el nombre, país y género asociados a un identificador anónimo del navegador. El banner muestra cuántos perfiles han generado una carta.
 
 ## Funcionalidades implementadas
 
@@ -19,6 +19,7 @@ Proyecto en desarrollo. La aplicación permite ingresar datos de nacimiento, sel
 **Cálculo del ascendente** - Utiliza las coordenadas geográficas y el sistema de casas Placidus.
 **Gestión de zonas horarias** - Identifica la zona horaria correspondiente a las coordenadas del lugar de nacimiento y convierte la hora local a UTC antes de realizar los cálculos.
 **Visualización de resultados** - Presenta los signos calculados, el lugar de nacimiento, las coordenadas y los elementos asociados a cada signo.
+**Contador de usuarios** - El banner astral muestra cuántos perfiles anónimos han generado una carta.
 **API REST** - Conecta el frontend con el backend para procesar los datos y devolver los resultados.
 
 
@@ -47,7 +48,7 @@ Proyecto en desarrollo. La aplicación permite ingresar datos de nacimiento, sel
 ### Infraestructura y despliegue
 - Docker: creación de imágenes de frontend y backend.
 - Docker Compose: coordinación de los contenedores.
-- MongoDB: persistencia de los resultados astrológicos y sus interpretaciones.
+- MongoDB: persistencia del perfil mínimo del usuario y cálculo del total de perfiles que han generado una carta.
 - Nginx: servidor web del frontend y configuración de enrutamiento en el entorno de despliegue. 
 - DigitalOcean: alojamiento de la aplicación.
 - GitHub Actions: automatización del proceso de integración y despliegue.
@@ -61,10 +62,11 @@ Proyecto en desarrollo. La aplicación permite ingresar datos de nacimiento, sel
 - El usuario completa el formulario y busca su lugar de nacimiento.
 - El frontend consulta Nominatim y permite seleccionar una ubicación.
 - Se obtienen las coordenadas geográficas del lugar seleccionado.
-- El frontend envía los datos al endpoint POST /api/chart.
+- El frontend envía los datos al endpoint `POST /api/chart`.
 - El backend identifica la zona horaria a partir de las coordenadas y convierte la fecha y hora local a UTC.
 - Swiss Ephemeris calcula las posiciones necesarias para determinar los signos solar y lunar, además del ascendente mediante el sistema de casas Placidus.
-- La API devuelve los resultados y el frontend los presenta al usuario.
+- El backend guarda o actualiza el perfil anónimo del navegador y devuelve la carta junto con el total de usuarios registrados.
+- El frontend muestra los resultados y actualiza el contador del banner.
 
 
 ## Estructura del Proyecto
@@ -158,8 +160,8 @@ export MONGO_PASSWORD="$MONGO_APP_PASSWORD"
 python -m uvicorn app.main:app --reload
 ```
 
-El backend comprueba la conexión a MongoDB al iniciar y crea el índice de
-fecha automáticamente. En Windows, activa el entorno virtual con:
+El backend comprueba la conexión a MongoDB al iniciar y crea un índice único
+para el identificador anónimo del navegador. En Windows, activa el entorno virtual con:
 
 .venv\Scripts\activate
 
@@ -213,7 +215,13 @@ El endpoint `POST /api/chart` guarda en la colección `charts` únicamente el
 identificador anónimo del navegador, nombre, país y género. Las cartas y las
 interpretaciones se devuelven al navegador, pero no se guardan en MongoDB.
 Tampoco se guardan fecha/hora de nacimiento, ciudad ni coordenadas. La API
-todavía no ofrece una vista para consultar perfiles guardados.
+expone `GET /api/visits` para obtener el total de perfiles que han generado una
+carta; `POST /api/chart` también devuelve ese total en `visits`.
+
+El contador representa perfiles únicos del navegador, no visitas a la página:
+volver a generar una carta desde el mismo navegador no lo incrementa. El UUID
+anónimo se conserva en `localStorage`; borrar los datos del navegador o usar
+otro navegador crea un perfil distinto.
 
 ## ☁️ Despliegue y automatización
 
@@ -230,30 +238,28 @@ El proceso de despliegue está automatizado con GitHub Actions y se ejecuta cuan
 
 4- Se conecta al servidor de DigitalOcean mediante SSH.
 
-5- Ejecuta docker compose pull para obtener las imágenes actualizadas.
+5- GitHub Actions pasa los secretos del backend al servidor y sincroniza las
+credenciales del usuario de aplicación de MongoDB.
 
-6- Levanta primero la base de datos y luego la aplicación:
+6- Actualiza las imágenes y levanta la aplicación:
 
 ```bash
-docker compose -f docker-compose.db.yml pull
-docker compose -f docker-compose.db.yml up -d
 docker compose pull
 docker compose up -d
 ```
 
-En producción, `docker-compose.db.yml` no publica puertos de MongoDB; el backend
-se conecta por la red privada `astrozone-db-internal`. Configura
-`MONGO_ROOT_PASSWORD` y `MONGO_APP_PASSWORD` como variables seguras en el `.env`
-del servidor antes del primer despliegue. Conserva el volumen
-`astrozone_mongo_data` entre actualizaciones; no uses `docker compose down -v`.
-El frontend se sirve mediante Nginx en la red externa `proxy`.
+En producción MongoDB se ejecuta como contenedor independiente, sin publicar
+su puerto, conectado a la red privada `astrozone-db-internal`. Los datos
+persisten en el volumen `astrozone_mongo_data`; no lo borres ni ejecutes
+`docker compose down -v`. Las credenciales raíz permanecen en
+`/root/.astrozone-mongo.env` en el servidor.
 
 
 
 ## 🔐 Datos y consideraciones
 
 - Nombre, país y género se guardan en MongoDB mediante el volumen persistente `astrozone_mongo_data`, asociados a un UUID anónimo del navegador.
-- Configura `MONGO_ROOT_PASSWORD` y `MONGO_APP_PASSWORD` como secretos en el servidor; el usuario de la aplicación solo tiene acceso de lectura/escritura a la base `astrozone`.
+- Configura `MONGO_APP_USERNAME`, `MONGO_APP_PASSWORD` y `DEEPSEEK_API_KEY` como GitHub Actions Secrets. El usuario de aplicación solo tiene permisos de lectura/escritura en `astrozone`; las credenciales raíz no se guardan en GitHub.
 - CORS está abierto a cualquier origen y no admite credenciales de navegador. CORS no sustituye autenticación ni protege la API contra llamadas directas.
 - MongoDB almacena únicamente `userId`, nombre, país y género; no guarda cartas ni interpretaciones, fecha/hora de nacimiento, ciudad o coordenadas. El nombre y el lugar todavía se envían a DeepSeek para generar la lectura.
 - La búsqueda de ubicaciones envía el país y la ciudad ingresados al servicio Nominatim.

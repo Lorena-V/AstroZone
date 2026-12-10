@@ -37,9 +37,10 @@
 .hero-banner {
   width: 100%;
   min-height: 100px;
-  /* padding: 1.5rem; */
+  padding: 1rem 1.5rem;
   display: flex;
   align-items: center;
+  justify-content: center;
   background:
     linear-gradient(120deg, rgba(47, 1, 102, 0.9), rgba(42, 2, 61, 0.8));
   box-shadow: 0 20px 45px rgba(0, 0, 0, 0.25);
@@ -70,6 +71,49 @@
   font-size: 1rem;
   color: #f3f0ff;
 } */
+
+.hero-banner__content {
+  width: min(100%, 1100px);
+  display: flex;
+  justify-content: center;
+}
+
+.visit-counter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  min-width: min(100%, 310px);
+  padding: 0.7rem 1.25rem;
+  border: 1px solid rgba(224, 205, 255, 0.3);
+  border-radius: 999px;
+  background: rgba(17, 8, 44, 0.35);
+  box-shadow: inset 0 0 24px rgba(203, 167, 255, 0.06);
+  text-align: center;
+}
+
+.visit-counter__copy {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.visit-counter__number {
+  color: #fff;
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 16px rgba(203, 167, 255, 0.65);
+}
+
+.visit-counter__label {
+  color: #e7dcff;
+  font-size: 0.88rem;
+}
+
+.visit-counter__icon {
+  color: #d8b8ff;
+  font-size: 1.1rem;
+}
 
 .app-main {
   flex: 1;
@@ -302,6 +346,18 @@
   .hero-banner {
     min-height: 160px;
     padding: 1.25rem;
+  }
+
+  .visit-counter {
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0.7rem 0.9rem;
+  }
+
+  .visit-counter__copy {
+    flex-direction: column;
+    align-items: center;
+    gap: 0.1rem;
   }
 
   .natal-signs {

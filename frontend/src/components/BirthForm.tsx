@@ -8,6 +8,7 @@ import { buildApiUrl } from "../services/apiConfig"
 
 export interface ResultadoCartaData {
   chartId: string
+  visits: number
   name: string
   birthPlace: string
   coordinates: {
@@ -186,6 +187,16 @@ export default function BirthForm({ onResult }: BirthFormProps) {
           />
         </div>
 
+         <div>
+          <label>Género: </label>
+          <select name="gender" value={formData.gender} onChange={handleChange}>
+            <option value="otro">Otro</option>
+            <option value="no_decirlo">Prefiero no decirlo</option>
+            <option value="femenino">Femenino</option>
+            <option value="masculino">Masculino</option>
+          </select>
+        </div>
+
         <div>
           <label>Fecha de nacimiento: </label>
           <input
@@ -253,16 +264,6 @@ export default function BirthForm({ onResult }: BirthFormProps) {
             {lugarSeleccionado.displayName}
           </p>
         )}
-
-        <div>
-          <label>Género: </label>
-          <select name="gender" value={formData.gender} onChange={handleChange}>
-            <option value="otro">Otro</option>
-            <option value="no_decirlo">Prefiero no decirlo</option>
-            <option value="femenino">Femenino</option>
-            <option value="masculino">Masculino</option>
-          </select>
-        </div>
 
         {error && <p style={{ color: "crimson" }}>{error}</p>}
 

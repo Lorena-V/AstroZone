@@ -24,6 +24,21 @@ async def health_check(request: Request):
         ) from error
     return {"status": "ok", "database": "connected"}
 
+
+@router.get("/visits")
+async def visitor_count(request: Request):
+    try:
+        count = await request.app.state.charts.count_documents(
+            {"userId": {"$type": "string"}}
+        )
+    except PyMongoError as error:
+        raise HTTPException(
+            status_code=503,
+            detail="No fue posible consultar el contador de visitas.",
+        ) from error
+    return {"count": count}
+
+
 @router.post("/interpretation")
 async def interpretation(data: ChartInput, request: Request):
     api_key = os.getenv("DEEPSEEK_API_KEY")
@@ -118,6 +133,9 @@ async def calculate_chart(data: BirthChartRequest, request: Request):
             upsert=True,
             return_document=ReturnDocument.AFTER,
         )
+        visits = await request.app.state.charts.count_documents(
+            {"userId": {"$type": "string"}}
+        )
     except PyMongoError as error:
         raise HTTPException(
             status_code=503,
@@ -129,6 +147,7 @@ async def calculate_chart(data: BirthChartRequest, request: Request):
         "name": data.name,
         "gender": data.gender,
         "country": data.country,
+        "visits": visits,
         "birthPlace": data.birthPlace,
         "coordinates": {
             "lat": data.lat,

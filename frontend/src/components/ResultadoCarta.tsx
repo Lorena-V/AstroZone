@@ -164,8 +164,8 @@ export default function ResultadoCarta({
       )}
 
       <footer className="natal-result__footer">
-        Naciste en {birthPlace}. La astrología es una invitación recreativa al
-        autoconocimiento, no una predicción ni asesoría profesional.
+        Naciste en {birthPlace}. Este sitio es una invitación recreativa al
+        autoconocimiento atravez de la astrología, no es una predicción ni asesoría profesional.
       </footer>
     </article>
   )
